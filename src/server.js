@@ -136,6 +136,67 @@ app.post('/api/actions/test', async (req, res) => {
   }
 });
 
+app.get('/api/export', (_req, res) => {
+  const boards = dbApi.listBoards(db).map((b) => ({
+    ...b,
+    shortcuts: dbApi.listShortcuts(db, b.id),
+  }));
+  const devices = dbApi.listDevices(db).map(({ access_key, ...d }) => d);
+  const payload = {
+    format: 'opendeck-export',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    app: { name: 'opendeck' },
+    boards,
+    devices,
+  };
+  res.setHeader('Content-Disposition', `attachment; filename="opendeck-export-${new Date().toISOString().replace(/[:.]/g, '-')}.json"`);
+  res.json(payload);
+});
+
+app.post('/api/import', (req, res) => {
+  const body = req.body || {};
+  const boards = Array.isArray(body.boards) ? body.boards : [];
+  if (!boards.length) return res.status(400).json({ error: 'no boards in import payload' });
+
+  const created = [];
+  for (const b of boards) {
+    const board = dbApi.createBoard(db, {
+      name: b.name || 'Imported Board',
+      background: b.background || '#2c3e50',
+      width: Number(b.width || 4),
+      height: Number(b.height || 3),
+      type: b.type || 'buttons',
+      order_index: Number(b.order_index ?? b.order ?? 0),
+    });
+    const shortcuts = Array.isArray(b.shortcuts) ? b.shortcuts : [];
+    for (const s of shortcuts) {
+      dbApi.createShortcut(db, {
+        board_id: board.id,
+        title: s.title ?? '',
+        img: s.img ?? '',
+        type: s.type ?? 'command',
+        command: s.command ?? '',
+        position: Number(s.position ?? 0),
+        x: Number(s.x ?? 0),
+        y: Number(s.y ?? 0),
+        w: Number(s.w ?? 1),
+        h: Number(s.h ?? 1),
+        title_position: Number(s.title_position ?? 0),
+        title_color: s.title_color ?? '#ffffff',
+        title_box_color: s.title_box_color ?? '',
+        color: s.color ?? '#34495e',
+        mode: s.mode ?? '',
+        options: typeof s.options === 'string' ? s.options : (s.options ? JSON.stringify(s.options) : ''),
+      });
+    }
+    created.push({ id: board.id, name: board.name, shortcuts: shortcuts.length });
+  }
+
+  emitShortcutsRefresh();
+  res.status(201).json({ ok: true, createdBoards: created.length, created });
+});
+
 app.use('/', express.static(path.join(__dirname, '..', 'public')));
 
 function socketIp(socket) {

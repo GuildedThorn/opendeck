@@ -71,6 +71,11 @@
           <input id="boardH" type="number" min="1" value="3" style="width:84px" title="Height" />
           <button class="primary" onclick="createBoard()">Add board</button>
           <button onclick="loadAll()">Refresh</button>
+          <button onclick="exportConfig()">Export</button>
+          <label class="pill" style="cursor:pointer;">
+            Import
+            <input id="importFile" type="file" accept="application/json" style="display:none" onchange="importConfig(event)" />
+          </label>
         </div>
         <table>
           <thead><tr><th>ID</th><th>Name</th><th>Size</th><th>Actions</th></tr></thead>
@@ -303,6 +308,35 @@ async function testAction() {
     out.textContent = JSON.stringify(r, null, 2);
   } catch (e) {
     out.textContent = String(e.message || e);
+  }
+}
+async function exportConfig() {
+  const res = await fetch('/api/export');
+  if (!res.ok) throw new Error(await res.text());
+  const blob = await res.blob();
+  const a = document.createElement('a');
+  const ts = new Date().toISOString().replace(/[:.]/g,'-');
+  a.href = URL.createObjectURL(blob);
+  a.download = `opendeck-export-${ts}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(a.href);
+}
+async function importConfig(ev) {
+  const file = ev.target.files && ev.target.files[0];
+  if (!file) return;
+  try {
+    const text = await file.text();
+    const json = JSON.parse(text);
+    if (!confirm(`Import ${Array.isArray(json.boards)?json.boards.length:0} board(s)? This adds boards; it does not delete existing ones.`)) return;
+    const r = await api('/api/import', { method:'POST', body: JSON.stringify(json) });
+    alert(`Imported ${r.createdBoards || 0} board(s)`);
+    await loadAll();
+  } catch (e) {
+    alert('Import failed: ' + (e.message || e));
+  } finally {
+    ev.target.value = '';
   }
 }
 function esc(s){ return String(s).replace(/[&<>"']/g, c=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c])); }
