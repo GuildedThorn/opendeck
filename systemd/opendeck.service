@@ -1,0 +1,15 @@
+[Unit]
+Description=OpenDeck macro deck server
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/Documents/opendeck-auditfix
+ExecStart=/usr/bin/env node src/server.js
+Restart=on-failure
+Environment=HOST=0.0.0.0
+Environment=PORT=8500
+Environment=OPENDECK_DB=%h/.local/share/opendeck/opendeck.db
+
+[Install]
+WantedBy=default.target

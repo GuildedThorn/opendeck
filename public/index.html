@@ -9,41 +9,56 @@
   <link rel="manifest" href="/manifest.webmanifest" />
   <meta name="theme-color" content="#2563eb" />
   <style>
-    :root { --bg:#0b1020; --panel:#121a2b; --panel2:#0f1726; --line:#26324a; --text:#e6edf7; --muted:#9fb0c9; --accent:#2dd4bf; --accent2:#3b82f6; --danger:#ef4444; }
+    :root { --bg:#0b1020; --panel:#121a2b; --panel2:#0f1726; --line:#26324a; --text:#e6edf7; --muted:#9fb0c9; --accent:#2dd4bf; --accent2:#3b82f6; --danger:#ef4444; --ok:#22c55e; }
     * { box-sizing: border-box; }
     body { margin:0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: linear-gradient(180deg,#0b1020,#0a0f1a); color:var(--text); }
-    .wrap { max-width: 1280px; margin: 0 auto; padding: 20px; }
-    .hero { display:flex; gap:16px; align-items:center; margin-bottom:16px; }
+    .wrap { max-width: 1400px; margin: 0 auto; padding: 20px; }
+    .hero { display:flex; gap:16px; align-items:center; margin-bottom:16px; justify-content:space-between; flex-wrap:wrap; }
+    .brand { display:flex; gap:16px; align-items:center; }
     .logo { width:56px; height:56px; border-radius:14px; flex:0 0 auto; }
     h1 { margin:0; font-size:28px; letter-spacing:0.2px; }
     h2 { margin:0 0 10px; font-size:18px; }
     p { margin:4px 0; }
     .muted { color:var(--muted); font-size:13px; }
     code { background:#0b1220; border:1px solid #22314a; padding:2px 6px; border-radius:6px; }
-    .grid { display:grid; grid-template-columns: 1fr 1fr; gap:16px; align-items:start; }
-    .card { background:rgba(18,26,43,0.9); border:1px solid var(--line); border-radius:14px; padding:14px; box-shadow: 0 8px 24px rgba(0,0,0,0.2); }
+    .grid { display:grid; grid-template-columns: 1.1fr 0.9fr; gap:16px; align-items:start; }
+    .card { background:rgba(18,26,43,0.92); border:1px solid var(--line); border-radius:14px; padding:14px; box-shadow: 0 8px 24px rgba(0,0,0,0.2); }
     .row { display:flex; gap:8px; flex-wrap:wrap; margin:10px 0; align-items:center; }
     table { width:100%; border-collapse: collapse; font-size: 14px; }
     th, td { border-bottom:1px solid #22314a; padding:8px 6px; text-align:left; vertical-align:top; }
     th { color:#c8d7eb; font-weight:600; }
-    input, select, button { background:#0f1726; color:var(--text); border:1px solid #334764; border-radius:8px; padding:8px 10px; font: inherit; }
-    input:focus, select:focus, button:focus { outline:2px solid rgba(59,130,246,0.4); outline-offset:1px; }
+    input, select, button, textarea { background:#0f1726; color:var(--text); border:1px solid #334764; border-radius:8px; padding:8px 10px; font: inherit; }
+    input:focus, select:focus, button:focus, textarea:focus { outline:2px solid rgba(59,130,246,0.4); outline-offset:1px; }
     button { cursor:pointer; }
     button.primary { background: linear-gradient(90deg, #1d9f8e, #2563eb); border-color:#2b6cb0; }
     button.danger { border-color:#7f1d1d; color:#fecaca; }
-    .pill { display:inline-block; padding:2px 8px; border-radius:999px; background:#10233a; border:1px solid #2a4568; font-size:12px; color:#cfe6ff; }
+    .pill { display:inline-block; padding:3px 9px; border-radius:999px; background:#10233a; border:1px solid #2a4568; font-size:12px; color:#cfe6ff; }
+    .pill.ok { background:#0f2a1a; border-color:#1f6a3f; color:#bbf7d0; }
+    .stats { display:flex; gap:10px; flex-wrap:wrap; }
+    .stat { background:#0f1726; border:1px solid #2a3a56; border-radius:10px; padding:10px 12px; min-width:120px; }
+    .stat .k { color:var(--muted); font-size:12px; }
+    .stat .v { font-size:20px; font-weight:700; margin-top:2px; }
     .footer { margin-top:16px; color:var(--muted); font-size:12px; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size:12px; }
+    .span2 { grid-column: 1 / -1; }
     @media (max-width: 960px) { .grid { grid-template-columns: 1fr; } .hero { align-items:flex-start; } }
   </style>
 </head>
 <body>
   <div class="wrap">
     <div class="hero">
-      <img class="logo" src="/icons/opendeck.svg" alt="OpenDeck logo" />
-      <div>
-        <h1>OpenDeck</h1>
-        <p class="muted">Open-source macro deck server. Deckboard mobile protocol compatible (clean-room). No proprietary assets.</p>
-        <p class="muted">Server: <code id="serverInfo">:8500</code> <span class="pill" id="statusPill">loading…</span></p>
+      <div class="brand">
+        <img class="logo" src="/icons/opendeck.svg" alt="OpenDeck logo" />
+        <div>
+          <h1>OpenDeck</h1>
+          <p class="muted">Open-source macro deck server. Deckboard mobile protocol compatible (clean-room). No proprietary assets.</p>
+          <p class="muted">Server: <code id="serverInfo">:8500</code> <span class="pill" id="statusPill">loading…</span> <span class="pill" id="compatPill">compat: v2/v4-tested</span></p>
+        </div>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="k">Connected clients</div><div class="v" id="statClients">0</div></div>
+        <div class="stat"><div class="k">Boards</div><div class="v" id="statBoards">0</div></div>
+        <div class="stat"><div class="k">Devices seen</div><div class="v" id="statDevices">0</div></div>
       </div>
     </div>
 
@@ -64,15 +79,41 @@
       </div>
 
       <div class="card">
+        <h2>Live Clients</h2>
+        <p class="muted">Current Socket.IO connections (mobile/desktop clients).</p>
+        <table>
+          <thead><tr><th>IP</th><th>Pro</th><th>Socket</th><th>Connected</th></tr></thead>
+          <tbody id="clientsBody"></tbody>
+        </table>
+      </div>
+
+      <div class="card">
         <h2>Devices (by IP)</h2>
-        <p class="muted">Mobile devices auto-register on connect. Assign default board per IP.</p>
+        <p class="muted">Auto-registered on connect. Assign default board per IP (multi-device layout routing).</p>
         <table>
           <thead><tr><th>IP</th><th>Name</th><th>Pro</th><th>Default board</th><th>Last seen</th><th>Save</th></tr></thead>
           <tbody id="devicesBody"></tbody>
         </table>
       </div>
 
-      <div class="card" style="grid-column: 1 / -1;">
+      <div class="card">
+        <h2>Test Action</h2>
+        <p class="muted">Run action locally from server (no mobile needed).</p>
+        <div class="row">
+          <select id="testType">
+            <option value="command">command</option>
+            <option value="url">url</option>
+            <option value="app">app/file</option>
+            <option value="dir">dir</option>
+            <option value="notify">notify</option>
+          </select>
+          <input id="testCommand" placeholder="notify-send hello / https://example.com / /home/thorn" style="min-width:320px" />
+          <button class="primary" onclick="testAction()">Run</button>
+        </div>
+        <pre id="testResult" class="mono muted" style="white-space:pre-wrap;margin:0;min-height:24px"></pre>
+      </div>
+
+      <div class="card span2">
         <h2>Buttons / Actions</h2>
         <div class="row">
           <select id="shortcutBoard"></select>
@@ -82,14 +123,16 @@
             <option value="url">url</option>
             <option value="app">app/file (open path)</option>
             <option value="dir">dir (open path)</option>
+            <option value="notify">notify (linux)</option>
             <option value="board">board switch</option>
+            <option value="delay">delay (ms)</option>
           </select>
-          <input id="scCommand" placeholder="Command / URL / path / {&quot;id&quot;:2}" style="min-width:320px" />
+          <input id="scCommand" placeholder="Command / URL / path / {&quot;id&quot;:2}" style="min-width:340px" />
           <input id="scX" type="number" min="0" value="0" style="width:72px" title="X" />
           <input id="scY" type="number" min="0" value="0" style="width:72px" title="Y" />
           <button class="primary" onclick="createShortcut()">Add button</button>
         </div>
-        <p class="muted">Tips: <code>command</code> runs hidden shell command. <code>dir/url/app</code> uses system opener. Board switch command example: <code>{"id":2}</code>.</p>
+        <p class="muted">Tips: <code>command</code> runs hidden. <code>dir/url/app</code> uses system opener. Board switch command: <code>{"id":2}</code>. Test: <code>notify</code> + <code>Hello</code>.</p>
         <table>
           <thead><tr><th>ID</th><th>Board</th><th>Pos</th><th>Title</th><th>Type</th><th>Command</th><th>Actions</th></tr></thead>
           <tbody id="shortcutsBody"></tbody>
@@ -98,29 +141,55 @@
     </div>
 
     <div class="footer">
-      OpenDeck is an independent clean-room project. Not affiliated with Deckboard. Do not use Deckboard trademarks/assets.
+      OpenDeck is an independent clean-room project. Not affiliated with Deckboard. Do not use Deckboard trademarks/assets. Keep port 8500 on trusted LAN only.
     </div>
   </div>
 
 <script>
 async function api(path, opts={}) {
   const res = await fetch(path, { headers: { 'Content-Type': 'application/json' }, ...opts });
-  if (!res.ok && res.status !== 204) throw new Error(await res.text());
-  if (res.status === 204) return null;
-  return res.json();
+  const text = await res.text();
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+  if (!res.ok && res.status !== 204) throw new Error((data && data.error) || text || res.statusText);
+  return data;
 }
 let boards = [];
 let devices = [];
+let status = null;
 
 async function loadAll() {
-  const health = await api('/healthz').catch(() => null);
-  document.getElementById('statusPill').textContent = health?.ok ? 'online' : 'offline';
-  document.getElementById('serverInfo').textContent = `:${health?.port || location.port || 8500}`;
+  status = await api('/api/status').catch(() => null);
   boards = await api('/api/boards');
   devices = await api('/api/devices');
+  renderStatus();
   renderBoards();
   renderDevices();
+  renderClients();
   await loadShortcuts();
+}
+function renderStatus() {
+  const ok = !!status?.ok;
+  document.getElementById('statusPill').textContent = ok ? 'online' : 'offline';
+  document.getElementById('statusPill').className = 'pill ' + (ok ? 'ok' : '');
+  document.getElementById('serverInfo').textContent = `:${status?.port || location.port || 8500}`;
+  document.getElementById('statClients').textContent = String(status?.connectedClients?.length || 0);
+  document.getElementById('statBoards').textContent = String(boards.length);
+  document.getElementById('statDevices').textContent = String(devices.length);
+}
+function renderClients() {
+  const body = document.getElementById('clientsBody');
+  body.innerHTML = '';
+  const clients = status?.connectedClients || [];
+  if (!clients.length) {
+    body.innerHTML = '<tr><td colspan="4" class="muted">No live clients</td></tr>';
+    return;
+  }
+  for (const c of clients) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${esc(c.ip||'')}</td><td>${c.pro ? 'yes':'no'}</td><td class="mono">${esc((c.id||'').slice(0,10))}</td><td class="muted">${esc(c.connectedAt||'')}</td>`;
+    body.appendChild(tr);
+  }
 }
 function renderBoards() {
   const body = document.getElementById('boardsBody');
@@ -130,7 +199,10 @@ function renderBoards() {
   for (const b of boards) {
     const tr = document.createElement('tr');
     tr.innerHTML = `<td>${b.id}</td><td>${esc(b.name)}</td><td>${b.width}x${b.height}</td>
-      <td><button class="danger" onclick="delBoard(${b.id})">Delete</button></td>`;
+      <td>
+        <button onclick="renameBoard(${b.id}, '${js(b.name||'')}')">Rename</button>
+        <button class="danger" onclick="delBoard(${b.id})">Delete</button>
+      </td>`;
     body.appendChild(tr);
     const opt = document.createElement('option');
     opt.value = b.id; opt.textContent = `${b.id}: ${b.name}`;
@@ -140,6 +212,10 @@ function renderBoards() {
 function renderDevices() {
   const body = document.getElementById('devicesBody');
   body.innerHTML = '';
+  if (!devices.length) {
+    body.innerHTML = '<tr><td colspan="6" class="muted">No devices yet. Connect mobile app on LAN.</td></tr>';
+    return;
+  }
   for (const d of devices) {
     const tr = document.createElement('tr');
     const opts = ['<option value="">(none)</option>'].concat(boards.map(b => `<option value="${b.id}" ${d.default_board_id==b.id?'selected':''}>${b.id}: ${esc(b.name)}</option>`)).join('');
@@ -156,13 +232,17 @@ async function loadShortcuts() {
   const boardId = document.getElementById('shortcutBoard').value;
   const body = document.getElementById('shortcutsBody');
   body.innerHTML = '';
-  if (!boardId) return;
+  if (!boardId) { body.innerHTML = '<tr><td colspan="7" class="muted">Create a board first.</td></tr>'; return; }
   const shortcuts = await api(`/api/boards/${boardId}/shortcuts`);
+  if (!shortcuts.length) { body.innerHTML = '<tr><td colspan="7" class="muted">No buttons yet.</td></tr>'; return; }
   for (const s of shortcuts) {
     const tr = document.createElement('tr');
     tr.innerHTML = `<td>${s.id}</td><td>${s.board_id}</td><td>${s.x},${s.y} (${s.w}x${s.h})</td>
-      <td>${esc(s.title||'')}</td><td>${esc(s.type||'')}</td><td><code>${esc((s.command||'').slice(0,90))}</code></td>
-      <td><button class="danger" onclick="delShortcut(${s.id})">Delete</button></td>`;
+      <td>${esc(s.title||'')}</td><td>${esc(s.type||'')}</td><td class="mono">${esc((s.command||'').slice(0,90))}</td>
+      <td>
+        <button onclick="editShortcut(${s.id})">Edit</button>
+        <button class="danger" onclick="delShortcut(${s.id})">Delete</button>
+      </td>`;
     body.appendChild(tr);
   }
 }
@@ -172,6 +252,12 @@ async function createBoard() {
   const height = Number(document.getElementById('boardH').value || 3);
   await api('/api/boards', { method:'POST', body: JSON.stringify({name,width,height}) });
   document.getElementById('boardName').value = '';
+  await loadAll();
+}
+async function renameBoard(id, oldName) {
+  const name = prompt('Board name', oldName);
+  if (name === null) return;
+  await api('/api/boards/'+id, { method:'PUT', body: JSON.stringify({name}) });
   await loadAll();
 }
 async function delBoard(id) { if (!confirm('Delete board '+id+'?')) return; await api('/api/boards/'+id,{method:'DELETE'}); await loadAll(); }
@@ -186,6 +272,19 @@ async function createShortcut() {
   await api('/api/shortcuts', { method:'POST', body: JSON.stringify({board_id,title,type,command,x,y,w:1,h:1,color:'#34495e'}) });
   await loadShortcuts();
 }
+async function editShortcut(id) {
+  const row = await api('/api/boards/' + document.getElementById('shortcutBoard').value + '/shortcuts');
+  const s = row.find(x => x.id === id);
+  if (!s) return;
+  const title = prompt('Title', s.title || '');
+  if (title === null) return;
+  const command = prompt('Command / URL / path', s.command || '');
+  if (command === null) return;
+  const type = prompt('Type (command,url,app,dir,board,notify,delay)', s.type || 'command');
+  if (type === null) return;
+  await api('/api/shortcuts/'+id, { method:'PUT', body: JSON.stringify({ title, command, type }) });
+  await loadShortcuts();
+}
 async function delShortcut(id) { await api('/api/shortcuts/'+id,{method:'DELETE'}); await loadShortcuts(); }
 async function saveDevice(ip) {
   const name = document.getElementById('devname-'+css(ip)).value;
@@ -194,12 +293,25 @@ async function saveDevice(ip) {
   await api('/api/devices/'+encodeURIComponent(ip), { method:'PUT', body: JSON.stringify({name, default_board_id}) });
   await loadAll();
 }
+async function testAction() {
+  const type = document.getElementById('testType').value;
+  const command = document.getElementById('testCommand').value;
+  const out = document.getElementById('testResult');
+  out.textContent = 'running...';
+  try {
+    const r = await api('/api/actions/test', { method:'POST', body: JSON.stringify({ type, command, title:'OpenDeck' }) });
+    out.textContent = JSON.stringify(r, null, 2);
+  } catch (e) {
+    out.textContent = String(e.message || e);
+  }
+}
 function esc(s){ return String(s).replace(/[&<>"']/g, c=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c])); }
 function escAttr(s){ return esc(s).replace(/"/g,'&quot;'); }
 function css(s){ return String(s).replace(/[^a-zA-Z0-9_-]/g,'_'); }
 function js(s){ return String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'"); }
 document.getElementById('shortcutBoard').addEventListener('change', loadShortcuts);
 loadAll().catch(err => { console.error(err); alert(err.message); });
+setInterval(() => { loadAll().catch(()=>{}); }, 5000);
 </script>
 </body>
 </html>

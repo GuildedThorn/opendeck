@@ -12,15 +12,15 @@ function runShell(command, opts = {}) {
     ...opts,
   });
   child.unref();
-  return { ok: true, pid: child.pid };
+  return { ok: true, pid: child.pid, command };
 }
 
 function openPathOrUrl(target) {
   if (!target) return { ok: false, error: 'empty target' };
   const p = os.platform();
-  if (p === 'linux') return runShell(`xdg-open ${shQuote(target)}`);
-  if (p === 'darwin') return runShell(`open ${shQuote(target)}`);
-  if (p === 'win32') return runShell(`start "" ${shQuote(target)}`);
+  if (p === 'linux') return { ...runShell(`xdg-open ${shQuote(target)}`), target, opener: 'xdg-open' };
+  if (p === 'darwin') return { ...runShell(`open ${shQuote(target)}`), target, opener: 'open' };
+  if (p === 'win32') return { ...runShell(`start "" ${shQuote(target)}`), target, opener: 'start' };
   return { ok: false, error: `unsupported platform ${p}` };
 }
 
@@ -32,14 +32,14 @@ function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
 }
 
-async function runAction(action, ctx) {
-  const type = action?.type || '';
-  const command = action?.command ?? '';
+async function runAction(action, ctx = {}) {
+  const type = String(action?.type || '').trim().toLowerCase();
+  const command = action?.command ?? action?.value ?? '';
   const options = action?.options ?? '';
 
   switch (type) {
     case 'url':
-      return openPathOrUrl(String(command));
+    case 'open':
     case 'dir':
     case 'file':
     case 'app':
@@ -47,6 +47,12 @@ async function runAction(action, ctx) {
     case 'command':
     case 'shell':
       return runShell(String(command));
+    case 'notify': {
+      const msg = String(command || options || 'OpenDeck');
+      const title = String(action?.title || 'OpenDeck');
+      if (os.platform() === 'linux') return { ...runShell(`notify-send ${shQuote(title)} ${shQuote(msg)}`), title, msg };
+      return { ok: false, error: 'notify not implemented for this platform' };
+    }
     case 'type': {
       // Minimal Linux support via ydotool/wtype/xdotool if present; best-effort.
       const text = String(command);
@@ -60,7 +66,7 @@ async function runAction(action, ctx) {
         const r = runShell(cmd);
         if (r.ok) return { ok: true, via: 'shell', cmd };
       }
-      return { ok: false, error: 'no typing backend found' };
+      return { ok: false, error: 'no typing backend found (install xdotool/wtype/ydotool)' };
     }
     case 'multiaction': {
       let steps = [];
@@ -72,7 +78,7 @@ async function runAction(action, ctx) {
           continue;
         }
         if (step?.type === 'board') {
-          const boardId = safeJson(step.command)?.id;
+          const boardId = safeJson(step.command)?.id ?? step.command;
           if (boardId && ctx?.emitToSocket) ctx.emitToSocket('change_board', { boardId: Number(boardId) });
           continue;
         }
@@ -87,11 +93,10 @@ async function runAction(action, ctx) {
     }
     case 'delay':
       await sleep(Number(command) || 0);
-      return { ok: true };
+      return { ok: true, ms: Number(command) || 0 };
     default:
-      // Unknown action: log only (safe default)
       console.warn('[opendeck] unhandled action type:', type, { command, options });
-      return { ok: false, unhandled: type };
+      return { ok: false, unhandled: type || '(empty)', command: String(command) };
   }
 }
 

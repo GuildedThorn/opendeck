@@ -1,7 +1,7 @@
 const path = require('path');
 const http = require('http');
 const express = require('express');
-const socketIo = require('socket.io');
+const { Server } = require('socket.io');
 
 const dbApi = require('./db');
 const { PRO_ACCESS_KEY, isProAccessKey, shapeBoardsForClient, normalizeExecPayload } = require('./protocol');
@@ -10,12 +10,13 @@ const { runAction } = require('./actions');
 const PORT = Number(process.env.PORT || 8500);
 const HOST = process.env.HOST || '0.0.0.0';
 const DB_PATH = process.env.OPENDECK_DB || path.join(__dirname, '..', 'data', 'opendeck.db');
+const startedAt = new Date().toISOString();
 
 const db = dbApi.openDb(DB_PATH);
 const app = express();
 const server = http.createServer(app);
-const io = socketIo(server, {
-  // v2 server default is fine for old clients; keep permissive CORS for LAN/mobile.
+const io = new Server(server, {
+  // Socket.IO v4 server; real Deckboard mobile client confirmed compatible in testing.
   allowEIO3: true,
   cors: { origin: '*' },
 });
@@ -23,19 +24,52 @@ const io = socketIo(server, {
 const socketMeta = new WeakMap();
 function meta(socket) {
   let m = socketMeta.get(socket);
-  if (!m) { m = {}; socketMeta.set(socket, m); }
+  if (!m) {
+    m = { ip: '', isPro: false, accessKey: '', connectedAt: new Date().toISOString() };
+    socketMeta.set(socket, m);
+  }
   return m;
 }
 
 app.use(express.json({ limit: '2mb' }));
-app.use((req, _res, next) => {
+app.use((req, res, next) => {
+  res.setHeader('X-OpenDeck', '1');
   console.log(`[http] ${req.method} ${req.url}`);
   next();
 });
 
-app.get('/healthz', (_req, res) => res.json({ ok: true, name: 'opendeck', port: PORT }));
+app.get('/healthz', (_req, res) => {
+  res.json({
+    ok: true,
+    name: 'opendeck',
+    port: PORT,
+    host: HOST,
+    startedAt,
+    uptimeSec: Math.floor(process.uptime()),
+    clients: io.sockets.sockets.size,
+  });
+});
 
-// --- minimal API for custom web UI / automation ---
+app.get('/api/status', (_req, res) => {
+  res.json({
+    ok: true,
+    name: 'opendeck',
+    version: '0.1.0',
+    port: PORT,
+    host: HOST,
+    dbPath: DB_PATH,
+    startedAt,
+    uptimeSec: Math.floor(process.uptime()),
+    connectedClients: connectedClients(),
+    compat: {
+      protocolVersion: String(dbApi.getSetting(db, 'protocol.version', '1.6.0')),
+      proAccessKey: PRO_ACCESS_KEY,
+      eventsIn: ['get_version', 'get_shortcuts', 'exec_shortcut', 'exec_slider'],
+      eventsOut: ['get_version', 'get_shortcuts', 'refresh_board', 'change_board', 'app_status_update'],
+    },
+  });
+});
+
 app.get('/api/boards', (_req, res) => {
   res.json(dbApi.listBoards(db));
 });
@@ -94,8 +128,12 @@ app.put('/api/devices/:ip', (req, res) => {
 });
 
 app.post('/api/actions/test', async (req, res) => {
-  const result = await runAction(req.body || {}, {});
-  res.json(result);
+  try {
+    const result = await runAction(req.body || {}, {});
+    res.json({ ok: true, result });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: String(err?.message || err) });
+  }
 });
 
 app.use('/', express.static(path.join(__dirname, '..', 'public')));
@@ -103,8 +141,21 @@ app.use('/', express.static(path.join(__dirname, '..', 'public')));
 function socketIp(socket) {
   const fwd = socket.handshake?.headers?.['x-forwarded-for'];
   if (typeof fwd === 'string' && fwd.trim()) return fwd.split(',')[0].trim();
-  const addr = socket.handshake?.address || socket.conn?.remoteAddress || '';
+  const addr = socket.handshake?.address || socket.conn?.remoteAddress || socket.request?.socket?.remoteAddress || '';
   return String(addr).replace(/^::ffff:/, '');
+}
+
+function connectedClients() {
+  return [...io.sockets.sockets.values()].map((socket) => {
+    const m = meta(socket);
+    return {
+      id: socket.id,
+      ip: m.ip,
+      pro: !!m.isPro,
+      connectedAt: m.connectedAt,
+      lastEventAt: m.lastEventAt || null,
+    };
+  });
 }
 
 function getBoardsPayloadForSocket(socket) {
@@ -132,8 +183,12 @@ function emitShortcutsToSocket(socket) {
 }
 
 function emitShortcutsRefresh() {
-  for (const socket of Object.values(io.sockets.sockets)) {
-    emitShortcutsToSocket(socket);
+  for (const socket of io.sockets.sockets.values()) {
+    try {
+      emitShortcutsToSocket(socket);
+    } catch (err) {
+      console.error('[socket] refresh emit failed', err);
+    }
   }
 }
 
@@ -146,23 +201,27 @@ io.on('connection', (socket) => {
   m.ip = ip;
   m.isPro = isPro;
   m.accessKey = String(accessKey || '');
+  m.connectedAt = new Date().toISOString();
   dbApi.upsertDevice(db, { ip, accessKey: m.accessKey, isPro });
 
   socket.join(isPro ? 'PRO_ROOM' : 'BASIC_ROOM');
   console.log(`[socket] connect id=${socket.id} ip=${ip} pro=${isPro} key=${m.accessKey.slice(0, 24)}`);
 
   socket.on('get_version', () => {
+    m.lastEventAt = new Date().toISOString();
     const version = dbApi.getSetting(db, 'protocol.version', '1.6.0');
     socket.emit('get_version', { version: String(version) });
   });
 
   socket.on('get_shortcuts', () => {
+    m.lastEventAt = new Date().toISOString();
     dbApi.touchDevice(db, ip);
     emitShortcutsToSocket(socket);
   });
 
   socket.on('exec_shortcut', async (payload) => {
     const p = normalizeExecPayload(payload);
+    m.lastEventAt = new Date().toISOString();
     dbApi.touchDevice(db, ip);
     console.log('[socket] exec_shortcut', p);
     if (!p.id) return;
@@ -177,9 +236,7 @@ io.on('connection', (socket) => {
     };
     try {
       const result = await runAction(shortcut, ctx);
-      if (result && result.unhandled) {
-        console.warn('[action] unhandled', { id: shortcut.id, type: shortcut.type, command: shortcut.command });
-      }
+      console.log('[action] result', { id: shortcut.id, type: shortcut.type, title: shortcut.title, ok: result?.ok !== false, result });
     } catch (err) {
       console.error('[action] error', err);
     }
@@ -187,13 +244,19 @@ io.on('connection', (socket) => {
 
   socket.on('exec_slider', async (payload) => {
     const p = normalizeExecPayload(payload);
+    m.lastEventAt = new Date().toISOString();
     dbApi.touchDevice(db, ip);
     console.log('[socket] exec_slider', p);
     if (!p.id) return;
     const shortcut = dbApi.getShortcut(db, Number(p.id));
     if (!shortcut) return;
-    // Slider actions not fully mapped yet; log for protocol capture.
-    console.log('[slider] TODO map slider action', { type: shortcut.type, command: shortcut.command, value: p.value });
+
+    try {
+      const result = await runAction({ ...shortcut, mode: shortcut.mode || 'slider', value: p.value }, { ...{ db, socket }, value: p.value, emitToSocket: (event, data) => socket.emit(event, data), emitToAll: (event, data) => io.emit(event, data) });
+      console.log('[slider] result', { id: shortcut.id, type: shortcut.type, value: p.value, result });
+    } catch (err) {
+      console.error('[slider] error', err);
+    }
   });
 
   socket.on('disconnect', (reason) => {
