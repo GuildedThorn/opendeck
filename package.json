@@ -1,0 +1,24 @@
+{
+  "name": "opendeck",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Clean-room open-source Deckboard-compatible macro deck server",
+  "main": "src/server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "check": "node --check src/server.js && node --check src/db.js && node --check src/protocol.js && node --check src/actions.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "socket.io": "^4.8.4"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "overrides": {
+    "debug": "4.3.7",
+    "cookie": "0.7.2"
+  }
+}

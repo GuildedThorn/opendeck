@@ -1,0 +1,17 @@
+{
+  "name": "OpenDeck",
+  "short_name": "OpenDeck",
+  "description": "Open-source macro deck server",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b1020",
+  "theme_color": "#2563eb",
+  "icons": [
+    {
+      "src": "/icons/opendeck.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
