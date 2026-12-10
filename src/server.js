@@ -225,6 +225,11 @@ io.on('connection', (socket) => {
     dbApi.touchDevice(db, ip);
     console.log('[socket] exec_shortcut', p);
     if (!p.id) return;
+    // Deckboard mobile sends press + release. Original desktop executes most actions on release only.
+    if (p.isTapStart === true) {
+      console.log('[socket] exec_shortcut ignored tap start', { id: p.id });
+      return;
+    }
     const shortcut = dbApi.getShortcut(db, Number(p.id));
     if (!shortcut) return console.warn('[socket] shortcut not found', p.id);
 
